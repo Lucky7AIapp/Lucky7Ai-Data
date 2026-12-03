@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # KCS carousel builder: slides as HTML (1080x1350) -> PNG/JPG via Playwright. Usage: build.py <deck>
 import sys, os, json, base64, pathlib
+sys.path.insert(0, '/home/claude/geo'); import seoulmap
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).parent
 SH = ROOT.parent / 'shared'
@@ -158,6 +159,23 @@ def tilemap(x0, y0, s, hi=None, g3=False, labels=True):
             h += f'<text x="{x+(s-gap)/2}" y="{y+(s-gap)*.75}" text-anchor="middle" font-family="M" font-weight="800" font-size="{s*.105 if len(name)<10 else s*.088}" fill="{tc}" opacity=".85">{name}</text>'
     return f'<svg width="1080" height="1350" style="position:absolute;left:0;top:0">{h}</svg>'
 
+
+def realmap(w, x0, y0, mode='mon', labels=True):
+    def style(ne):
+        if mode == 'g3':
+            if ne in G3: return ('#FFC94D', '#10131F', 3, 'filter="url(#glow)"')
+            return ('#2A3558', '#10131F', 2.5, '')
+        if ne in MON: return ('#FFC94D', '#10131F', 3, 'filter="url(#glow)"')
+        return ('#1E5C63' if mode == 'mon' else '#2A3558', '#10131F', 2.5, '')
+    L = None
+    if labels:
+        g = lambda t, fs=30: (t, fs)
+        L = {'Gangnam': (-34, 0, g('GANGNAM', 26), '#10131F'), 'Seocho': (0, 10, g('SEOCHO', 30), '#10131F'), 'Yongsan': (0, 8, g('YONGSAN', 26), '#10131F'),
+             'Songpa': (22, 14, g('SONGPA', 30), '#10131F' if mode == 'g3' else '#FAF3E6'), 'Jongno': (0, 0, g('Jongno', 24), '#FAF3E6'), 'Mapo': (0, 0, g('Mapo', 24), '#FAF3E6'),
+             'Nowon': (0, 0, g('Nowon', 24), '#FAF3E6'), 'Gangseo': (0, 0, g('Gangseo', 24), '#FAF3E6'), 'Gwanak': (0, 0, g('Gwanak', 24), '#FAF3E6'), 'Eunpyeong': (0, 0, g('Eunpyeong', 24), '#FAF3E6')}
+        if mode == 'g3': L = {k: v for k, v in L.items() if k in G3}
+    return seoulmap.svg(w, x0, y0, style, L)[0]
+
 def bars(rows, top, maxv, unit='%', w=460):
     h = ''
     for i, (lab, v, col) in enumerate(rows):
@@ -171,10 +189,10 @@ def deck_map():
     T = 8; S = []; SRC = 'Laundrygo laundry-app data (1.22M padded jackets), via ZDNet Korea / Venturesquare (Nov 24, 2026).'
     S.append(page(f'''<div style="position:absolute;top:160px;left:60px;right:60px"><div class="eye">SEOUL · WINTER 2026</div><h1 style="margin-top:12px">Seoul's<br>puffer map 🗺️</h1>
 <div class="t" style="margin-top:20px;max-width:900px">Which puffer wins in your district? Data from <b class="gold">1.22 million</b> jackets sent to the laundry 👉</div></div>
-{tilemap(295, 700, 70, labels=False)}''', 1, T, SRC, kicker='SAVE THIS'))
+{realmap(760, 160, 590, labels=False)}''', 1, T, SRC, kicker='SAVE THIS'))
     S.append(page(f'''<div style="position:absolute;top:150px;left:60px;right:60px"><div class="eye">#1 PUFFER BRAND, BY DISTRICT</div><h2 style="margin-top:8px">North Face… <span class="gold">except here</span></h2></div>
-{tilemap(148, 350, 112)}
-<div style="position:absolute;left:60px;right:60px;top:1200px;display:flex;gap:30px;font-weight:800;font-size:28px"><div><span style="display:inline-block;width:30px;height:30px;border-radius:8px;background:#FFC94D;vertical-align:-5px"></span> Moncler #1</div><div><span style="display:inline-block;width:30px;height:30px;border-radius:8px;background:#1B998B;vertical-align:-5px"></span> North Face #1 in most of the area</div></div>''', 2, T, 'Laundrygo (Oct 19–Nov 19, 2026), via ZDNet Korea. Simplified tile map, not to scale. Only Gangnam, Seocho and Yongsan were named as Moncler-first.'))
+{realmap(960, 60, 360)}
+<div style="position:absolute;left:60px;right:60px;top:1200px;display:flex;gap:30px;font-weight:800;font-size:28px"><div><span style="display:inline-block;width:30px;height:30px;border-radius:8px;background:#FFC94D;vertical-align:-5px"></span> Moncler #1</div><div><span style="display:inline-block;width:30px;height:30px;border-radius:8px;background:#1E5C63;vertical-align:-5px"></span> North Face #1 in most other districts</div></div>''', 2, T, 'Laundrygo (Oct 19–Nov 19, 2026), via ZDNet Korea. Map: KOSTAT district boundaries. Only Gangnam, Seocho and Yongsan were named as Moncler-first.'))
     S.append(page(f'''<div style="position:absolute;top:160px;left:60px;right:60px"><div class="eye">GANGNAM · SEOCHO · SONGPA</div><h1 style="margin-top:10px">1 in 7</h1><h2 style="margin-top:8px">puffers is a <span class="gold">luxury</span> brand</h2></div>
 <div style="position:absolute;top:620px;left:0;right:0;display:flex;justify-content:center;align-items:flex-end">{''.join(coat('coat_budget_navy',250,'margin:0 -22px;opacity:.55;filter:grayscale(.6)') for _ in range(3))}{coat('coat_luxury_black',330,'margin:0 -10px;filter:drop-shadow(0 0 30px #FFC94D)')}{''.join(coat('coat_budget_navy',250,'margin:0 -22px;opacity:.55;filter:grayscale(.6)') for _ in range(3))}</div>
 <div class="card" style="position:absolute;left:60px;right:60px;top:1000px"><div class="t"><b class="gold">15.1%</b> of padded jackets in the "Gangnam 3" districts are luxury or premium brands.</div></div>''', 3, T, SRC + ' Coats are generic AI illustrations.'))
